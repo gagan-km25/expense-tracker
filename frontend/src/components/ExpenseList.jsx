@@ -4,12 +4,17 @@ import { formatDate, formatMoney } from '../utils/format.js';
  * Compact expense list, newest first (server already orders).
  * Each row offers Edit and Delete.
  */
-export default function ExpenseList({ expenses, onEdit, onDelete, deletingId }) {
+export default function ExpenseList({
+  expenses,
+  onEdit,
+  onDelete,
+  deletingId,
+  emptyMessage = 'No expenses to show',
+}) {
   if (expenses.length === 0) {
     return (
       <div className="empty-state">
-        <p className="empty-title">No expenses to show</p>
-        <p className="empty-sub">Add your first one with the button above.</p>
+        <p className="empty-title">{emptyMessage}</p>
       </div>
     );
   }

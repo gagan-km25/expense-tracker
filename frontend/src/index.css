@@ -454,6 +454,263 @@ select[aria-invalid='true'] {
   text-align: center;
 }
 
+/* ---------- refresh hold (refetch keeps the frame) ---------- */
+.is-refreshing {
+  opacity: 0.55;
+  transition: opacity 150ms ease;
+  pointer-events: none;
+}
+
+/* ---------- filter bar ---------- */
+.filter-bar {
+  margin-top: 1.5rem;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.filter-fields {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.filter-field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.filter-field input,
+.filter-field select {
+  min-width: 9.5rem;
+  width: auto;
+}
+
+.filter-error {
+  margin-top: 0.4rem;
+}
+
+/* ---------- list head ---------- */
+.list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.list-head .card-title {
+  margin-bottom: 0.25rem;
+}
+
+.list-count {
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+/* ---------- summary cards ---------- */
+.summary-slice {
+  margin-top: 0.5rem;
+}
+
+.summary-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.summary-month-label {
+  margin-top: 0.2rem;
+  font-size: 0.9rem;
+}
+
+.summary-month-field {
+  margin-bottom: 0;
+  min-width: 10rem;
+  gap: 0.25rem;
+}
+
+.summary-month-field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.summary-hero {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.summary-hero-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.summary-hero-value {
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1.15;
+  margin-top: 0.15rem;
+  letter-spacing: -0.02em;
+}
+
+.summary-delta {
+  margin-top: 0.35rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.summary-delta.is-up {
+  color: var(--danger);
+}
+
+.summary-delta.is-down {
+  color: var(--success);
+}
+
+.summary-delta-vs {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.summary-tile {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.75rem;
+}
+
+.summary-tile-label {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.summary-tile-value {
+  font-weight: 700;
+  margin-top: 0.15rem;
+  font-size: 1rem;
+}
+
+/* ---------- chart ---------- */
+.chart-card {
+  padding-bottom: 1.75rem;
+}
+
+.chart-subtitle {
+  margin-top: 0.2rem;
+  font-size: 0.9rem;
+}
+
+.chart-rows {
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.chart-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0.35rem;
+  border-radius: var(--radius-sm);
+}
+
+.chart-row:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.chart-row.is-hovered {
+  background: #f8fafc;
+}
+
+.chart-name {
+  width: 5.25rem;
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.chart-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 16px;
+}
+
+.chart-bar {
+  height: 16px;
+  max-width: 100%;
+  background: var(--primary);
+  border-radius: 0 4px 4px 0;
+  transition: filter 120ms ease;
+}
+
+.chart-row.is-hovered .chart-bar {
+  filter: brightness(1.18);
+}
+
+.chart-value {
+  flex-shrink: 0;
+  min-width: 5.5rem;
+  text-align: right;
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-tooltip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--text);
+  color: #fff;
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  z-index: 10;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgb(16 24 40 / 0.18);
+}
+
+.chart-tooltip-value {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.chart-tooltip-detail {
+  font-size: 0.78rem;
+  opacity: 0.75;
+}
+
+.chart-empty {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+
 /* ---------- small screens ---------- */
 @media (max-width: 560px) {
   .expense-row {
@@ -465,5 +722,28 @@ select[aria-invalid='true'] {
   .expense-side {
     width: 100%;
     justify-content: space-between;
+  }
+
+  .chart-row {
+    gap: 0.5rem;
+  }
+
+  .chart-name {
+    width: 4.25rem;
+  }
+
+  .chart-value {
+    min-width: 4.5rem;
+    font-size: 0.8rem;
+  }
+
+  .chart-tooltip {
+    white-space: normal;
+    max-width: 11rem;
+    text-align: center;
+  }
+
+  .summary-hero-value {
+    font-size: 2rem;
   }
 }
