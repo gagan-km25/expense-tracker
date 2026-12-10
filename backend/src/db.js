@@ -9,7 +9,10 @@ const dataDir = path.join(__dirname, '..', 'data');
 // Ensure backend/data/ exists so the database file can be created on first run.
 fs.mkdirSync(dataDir, { recursive: true });
 
-const db = new Database(path.join(dataDir, 'expenses.db'));
+// DB_PATH lets tests point at an isolated database instead of the dev one.
+const dbPath = process.env.DB_PATH || path.join(dataDir, 'expenses.db');
+
+const db = new Database(dbPath);
 
 db.pragma('foreign_keys = ON');
 
