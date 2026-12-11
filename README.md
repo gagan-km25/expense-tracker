@@ -163,3 +163,28 @@ npm test
 | Backend  | `npm run dev`         | Backend only (with auto-restart)               |
 | Backend  | `npm test`            | Integration test suite                         |
 | Frontend | `npm run dev`         | Frontend only                                  |
+
+## Documentation
+
+The `docs/` directory contains the full documentation suite, grounded in the actual implementation (file paths, code lines, test names, and commit hashes all verified against the repo):
+
+| # | Document | Contents |
+|---|----------|----------|
+| 01 | [Assignment Overview](docs/01-assignment-overview.md) | Problem statement, 3-day scope, tech stack, deliverables checklist, commit table |
+| 02 | [Requirements](docs/02-requirements.md) | Functional requirements (auth, CRUD, filtering, summary, validation, isolation) + non-functional, each mapped to code |
+| 03 | [User Stories](docs/03-user-stories.md) | Nine user stories with acceptance criteria and test references |
+| 04 | [Architecture](docs/04-architecture.md) | System diagram, folder structure, request lifecycle, JWT flow (Mermaid) |
+| 05 | [Prompt Log](docs/05-prompt-log.md) | All three Claude Code prompts **verbatim**, with outcomes and commit hashes |
+| 06 | [Test Plan](docs/06-test-plan.md) | Strategy, the 77-check suite broken down by group, build verification, manual E2E matrix |
+| 07 | [Sprint Plan](docs/07-sprint-plan.md) | Day-wise 3-day plan mapped to the 6 stages and the actual commit history |
+| 08 | [Known Issues](docs/08-known-issues.md) | Limitations and deliberate trade-offs (SQLite file, localStorage JWT, Node 22.12+ floor, OneDrive caveat, …) |
+| 09 | [SDLC Deliverables](docs/09-sdlc-deliverables.md) | Every SDLC phase mapped to concrete repo artifacts, with a traceability chain |
+| 10 | [API Reference](docs/10-api-reference.md) | All endpoints with request/response JSON examples and exact status codes |
+| 11 | [Database Design](docs/11-database-design.md) | Exact DDL, constraints, index rationale, ER diagram |
+| 12 | [Security Review](docs/12-security-review.md) | Line-cited audit: bcrypt, JWT, parameterized SQL, user isolation, anti-enumeration, secrets hygiene |
+| 13 | [Acceptance Checklist](docs/13-acceptance-checklist.md) | Requirement → implementation file → test evidence checkbox matrix |
+| 14 | [Execution Commands](docs/14-execution-commands.md) | Install, `.env` setup, run, test, build, Git/push commands, port cleanup |
+| 15 | [Claude Code Usage](docs/15-claude-code-usage.md) | How Claude Code (GLM) was used: staged milestones, verification loops, rate-limit handling, human-in-the-loop |
+| 16 | [Demo Script](docs/16-demo-script.md) | Timed 3-minute live demo incl. the cross-user isolation proof |
+| 17 | [Troubleshooting Guide](docs/17-troubleshooting-guide.md) | Node floor, native builds, port conflicts, missing `.env`, OneDrive `.git` locks, GitHub auth fixes |
+| 18 | [Validation & User Isolation](docs/18-validation-and-user-isolation.md) | Deep-dive: client vs server rules, summary aggregation math, isolation enforcement |
