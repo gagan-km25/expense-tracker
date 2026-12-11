@@ -45,6 +45,18 @@ export default function ExpenseForm({ expense, onSave, onCancel, submitting, emb
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState('');
 
+  // Edit mode only: has the user actually changed anything? Saving is
+  // blocked while every field still matches the original expense.
+  // Amount is compared as a number, so "42" and "42.00" both count as
+  // unchanged against a stored 42; description is compared trimmed,
+  // mirroring how it is stored and submitted.
+  const hasChanges = !editing
+    ? true
+    : Number(form.amount) !== expense.amount ||
+      form.category !== expense.category ||
+      form.expense_date !== expense.expense_date ||
+      form.description.trim() !== (expense.description || '');
+
   function setField(name, value) {
     setForm((f) => ({ ...f, [name]: value }));
     setFieldErrors((e) => ({ ...e, [name]: undefined }));
@@ -52,6 +64,7 @@ export default function ExpenseForm({ expense, onSave, onCancel, submitting, emb
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (editing && !hasChanges) return; // unchanged: no PUT, no "updated" notice
     const errors = validate(form);
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
@@ -146,7 +159,12 @@ export default function ExpenseForm({ expense, onSave, onCancel, submitting, emb
           </div>
         </div>
         <div className="form-actions">
-          <button type="submit" className="btn btn-primary" disabled={submitting}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={submitting || (editing && !hasChanges)}
+            title={editing && !hasChanges ? 'No changes to save yet' : undefined}
+          >
             {submitting ? 'Saving…' : editing ? 'Save changes' : 'Add expense'}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={submitting}>
