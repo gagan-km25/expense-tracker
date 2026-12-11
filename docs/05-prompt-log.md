@@ -282,7 +282,32 @@ Looks great! Please do the following:
 
 ### Outcome
 
-The frontend changes were committed first (`0e3531f`), then this documentation refresh: stale statements in `01-assignment-overview.md`, `03-user-stories.md`, `04-architecture.md`, `06-test-plan.md`, `08-known-issues.md` (a residual `$0.00`), `13-acceptance-checklist.md`, and `16-demo-script.md` were updated to match the shipped UI (₹ formatting, the 4-latest History card, the `/history` view, and the edit/delete modals); `05-prompt-log.md` gained this entry (Prompt 4) and the current one verbatim. Committed as `docs: refresh docs for INR currency, /history view, and edit/delete modals`, then pushed to `origin main`.
+The frontend changes were committed first (`0e3531f`), then this documentation refresh: stale statements in `01-assignment-overview.md`, `03-user-stories.md`, `04-architecture.md`, `06-test-plan.md`, `08-known-issues.md` (a residual `$0.00`), `13-acceptance-checklist.md`, and `16-demo-script.md` were updated to match the shipped UI (₹ formatting, the 4-latest History card, the `/history` view, and the edit/delete modals); `05-prompt-log.md` gained this entry (Prompt 4) and the current one verbatim. Committed as `2b0c577` — "docs: refresh docs for INR currency, /history view, and edit/delete modals", then pushed to `origin main`.
+
+---
+
+## Prompt 6 — Edit-Modal Dirty-Check Guard
+
+```text
+In the Edit Expense modal (`ExpenseForm.jsx` / `EditExpenseModal.jsx`), prevent saving when the user hasn't modified any fields:
+
+1. In edit mode, compare the current form values (normalized `amount` as a number, `category`, `expense_date`, and trimmed `description`) against the original expense values.
+2. Disable the "Save changes" submit button while no fields have changed (and guard `onSubmit` so pressing Enter also does not fire a `PUT /api/expenses/:id` request or show a "saved changes" message when unchanged).
+3. Keep the "Add expense" mode completely unchanged.
+4. Verify with `npm run build`, commit the fix, and push to `origin main`.
+```
+
+### Outcome
+
+Implemented in `frontend/src/components/ExpenseForm.jsx` (the single shared form behind both the Dashboard's add card and the edit modal; `EditExpenseModal.jsx` needed no changes since it embeds this form):
+
+1. **Dirty comparison** — a derived `hasChanges` flag compares the live form against the original expense: `amount` as a number (`Number(form.amount) !== expense.amount`, so `"42"`, `"42.00"`, and padded input all read as unchanged against a stored `42`), `category` and `expense_date` by exact string, and `description` trimmed (mirroring storage and submission).
+2. **Save blocked while unchanged, two layers** — the "Save changes" button is disabled with a "No changes to save yet" tooltip, and `handleSubmit` returns early for the unchanged case, so pressing **Enter** fires neither the `PUT /api/expenses/:id` request nor the "Expense updated." notice.
+3. **Add mode untouched** — `hasChanges` is `true` whenever there is no `expense`, so Add behavior is byte-for-byte identical to before.
+
+**Verification:** the comparison logic was exercised across 9 scenarios in Node (untouched/normalized-equal → blocked; any real amount/category/date/description change → enabled; cleared amount → enabled and caught by validation as intended), and `npm run build` completed clean (102 modules, no Vite warnings).
+
+**Commit:** `3a04f08` — "fix(frontend): block saving unchanged expenses in the edit modal" — pushed to `origin main` (`2b0c577..3a04f08`).
 
 ---
 
