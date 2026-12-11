@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CATEGORIES } from '../constants.js';
-import { formatMoney } from '../utils/format.js';
+import { formatCurrency } from '../utils/formatCurrency.js';
 import { monthLabel } from '../utils/month.js';
 
 /**
@@ -48,7 +48,7 @@ export default function CategoryChart({ summary, month }) {
                 className={`chart-row${hovered === i ? ' is-hovered' : ''}`}
                 tabIndex={0}
                 role="img"
-                aria-label={`${row.category}: ${formatMoney(row.amount)}${
+                aria-label={`${row.category}: ${formatCurrency(row.amount)}${
                   total > 0 ? `, ${share.toFixed(0)}% of ${monthName} spending` : ''
                 }`}
                 onMouseEnter={() => setHovered(i)}
@@ -61,14 +61,14 @@ export default function CategoryChart({ summary, month }) {
                   <div className="chart-bar" style={{ width: `${pct}%` }} aria-hidden="true" />
                   {hovered === i && total > 0 && (
                     <div className="chart-tooltip">
-                      <span className="chart-tooltip-value">{formatMoney(row.amount)}</span>
+                      <span className="chart-tooltip-value">{formatCurrency(row.amount)}</span>
                       <span className="chart-tooltip-detail">
                         {row.category} · {share.toFixed(0)}% of {monthName}
                       </span>
                     </div>
                   )}
                 </div>
-                <span className="chart-value">{formatMoney(row.amount)}</span>
+                <span className="chart-value">{formatCurrency(row.amount)}</span>
               </div>
             );
           })}

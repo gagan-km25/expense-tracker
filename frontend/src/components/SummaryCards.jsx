@@ -1,5 +1,5 @@
 import { CATEGORIES } from '../constants.js';
-import { formatMoney } from '../utils/format.js';
+import { formatCurrency } from '../utils/formatCurrency.js';
 import { monthLabel, prevMonth } from '../utils/month.js';
 
 /**
@@ -34,12 +34,12 @@ export default function SummaryCards({ summary, prevSummary, month, onMonthChang
 
       <div className="summary-hero">
         <p className="summary-hero-label">Total spent</p>
-        <p className="summary-hero-value">{formatMoney(total)}</p>
+        <p className="summary-hero-value">{formatCurrency(total)}</p>
         {prevSummary && (
           <p className={`summary-delta ${delta > 0 ? 'is-up' : delta < 0 ? 'is-down' : ''}`}>
             {hasDelta ? (
               <>
-                {delta > 0 ? '▲' : '▼'} {formatMoney(Math.abs(delta))}
+                {delta > 0 ? '▲' : '▼'} {formatCurrency(Math.abs(delta))}
                 <span className="summary-delta-vs"> vs {monthLabel(prevMonth(month))}</span>
               </>
             ) : (
@@ -53,7 +53,7 @@ export default function SummaryCards({ summary, prevSummary, month, onMonthChang
         {CATEGORIES.map((c) => (
           <div key={c} className="summary-tile">
             <p className="summary-tile-label">{c}</p>
-            <p className="summary-tile-value">{formatMoney(summary?.byCategory?.[c] ?? 0)}</p>
+            <p className="summary-tile-value">{formatCurrency(summary?.byCategory?.[c] ?? 0)}</p>
           </div>
         ))}
       </div>

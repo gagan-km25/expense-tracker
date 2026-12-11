@@ -1,47 +1,43 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../api/client.js';
 import ExpenseForm from '../components/ExpenseForm.jsx';
 import ExpenseList from '../components/ExpenseList.jsx';
-import FilterBar from '../components/FilterBar.jsx';
 import SummaryCards from '../components/SummaryCards.jsx';
 import CategoryChart from '../components/CategoryChart.jsx';
+import EditExpenseModal from '../components/EditExpenseModal.jsx';
+import DeleteConfirmModal from '../components/DeleteConfirmModal.jsx';
+import useExpenseActions from '../hooks/useExpenseActions.js';
 import { currentMonthYM, prevMonth } from '../utils/month.js';
 
-const EMPTY_FILTERS = { category: '', startDate: '', endDate: '' };
+/** How many recent expenses the Dashboard's History card shows. */
+const HISTORY_LIMIT = 4;
 
 export default function Dashboard() {
-  // --- list slice (scoped by the filter bar) -----------------------------
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const navigate = useNavigate();
+
+  // --- list slice: latest expenses shown in the History card -------------
   const [expenses, setExpenses] = useState(null); // null = not loaded yet
   const [listRefreshing, setListRefreshing] = useState(false);
   const [listError, setListError] = useState('');
 
-  const rangeInvalid =
-    Boolean(filters.startDate && filters.endDate) && filters.startDate > filters.endDate;
-
-  // --- summary slice (scoped by the month picker) -------------------------
+  // --- summary slice: scoped by the month picker --------------------------
   const [month, setMonth] = useState(currentMonthYM());
   const [summary, setSummary] = useState(null);
   const [prevSummary, setPrevSummary] = useState(null);
   const [summaryRefreshing, setSummaryRefreshing] = useState(false);
   const [summaryError, setSummaryError] = useState('');
 
-  // --- form / mutation state ------------------------------------------------
-  const [showForm, setShowForm] = useState(false);
-  const [editing, setEditing] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [deletingId, setDeletingId] = useState(null);
+  // --- add form + notices ---------------------------------------------------
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState('');
 
-  // ---- fetchers ----------------------------------------------------------
-  const fetchExpenses = useCallback(async (currentFilters) => {
+  // ---- fetchers -------------------------------------------------------------
+  const fetchExpenses = useCallback(async () => {
     setListRefreshing(true);
     try {
-      const params = {};
-      if (currentFilters.category) params.category = currentFilters.category;
-      if (currentFilters.startDate) params.startDate = currentFilters.startDate;
-      if (currentFilters.endDate) params.endDate = currentFilters.endDate;
-      const { data } = await api.get('/expenses', { params });
+      const { data } = await api.get('/expenses');
       setExpenses(data);
       setListError('');
     } catch (err) {
@@ -68,73 +64,46 @@ export default function Dashboard() {
     }
   }, []);
 
-  // Refetch the list whenever the filters change (client-side range check
-  // blocks obviously invalid requests; the server re-validates everything).
   useEffect(() => {
-    if (!rangeInvalid) fetchExpenses(filters);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, rangeInvalid]);
+    fetchExpenses();
+  }, [fetchExpenses]);
 
   useEffect(() => {
     fetchSummary(month);
   }, [month, fetchSummary]);
 
-  // ---- mutations ----------------------------------------------------------
+  // ---- shared edit/delete orchestration (modals) -----------------------------
+  // Any successful edit or delete refreshes both the list and the monthly
+  // summary immediately.
+  const actions = useExpenseActions((kind) => {
+    setNotice(kind === 'update' ? 'Expense updated.' : 'Expense deleted.');
+    fetchExpenses();
+    fetchSummary(month);
+  });
+
+  // ---- add form ---------------------------------------------------------------
   function openAdd() {
-    setEditing(null);
-    setShowForm(true);
+    setShowAddForm(true);
     setNotice('');
   }
 
-  function openEdit(expense) {
-    setEditing(expense);
-    setShowForm(true);
-    setNotice('');
+  function closeAdd() {
+    setShowAddForm(false);
   }
 
-  function closeForm() {
-    setShowForm(false);
-    setEditing(null);
-  }
-
-  async function handleSave(payload) {
-    setSaving(true);
+  async function handleAdd(payload) {
+    setAdding(true);
     try {
-      if (editing) {
-        await api.put(`/expenses/${editing.id}`, payload);
-        setNotice('Expense updated.');
-      } else {
-        await api.post('/expenses', payload);
-        setNotice('Expense added.');
-      }
-      closeForm();
-      await Promise.all([fetchExpenses(filters), fetchSummary(month)]);
+      await api.post('/expenses', payload);
+      closeAdd();
+      setNotice('Expense added.');
+      await Promise.all([fetchExpenses(), fetchSummary(month)]);
     } finally {
-      setSaving(false);
+      setAdding(false);
     }
   }
 
-  async function handleDelete(expense) {
-    const label = expense.description ? `"${expense.description}"` : 'this expense';
-    if (!window.confirm(`Delete ${label}? This cannot be undone.`)) return;
-
-    setDeletingId(expense.id);
-    setListError('');
-    try {
-      await api.delete(`/expenses/${expense.id}`);
-      setNotice('Expense deleted.');
-      if (editing?.id === expense.id) closeForm();
-      await Promise.all([fetchExpenses(filters), fetchSummary(month)]);
-    } catch (err) {
-      setListError(getApiErrorMessage(err));
-    } finally {
-      setDeletingId(null);
-    }
-  }
-
-  const filtersActive = Boolean(
-    filters.category || filters.startDate || filters.endDate
-  );
+  const visibleExpenses = expenses === null ? null : expenses.slice(0, HISTORY_LIMIT);
 
   return (
     <main className="container dashboard">
@@ -143,7 +112,7 @@ export default function Dashboard() {
           <h1>My Expenses</h1>
           <p className="muted">Track, edit, and review your spending.</p>
         </div>
-        {!showForm && (
+        {!showAddForm && (
           <button type="button" className="btn btn-primary" onClick={openAdd}>
             + Add Expense
           </button>
@@ -161,17 +130,11 @@ export default function Dashboard() {
         </div>
       )}
 
-      {showForm && (
-        <ExpenseForm
-          key={editing ? `edit-${editing.id}` : 'add'}
-          expense={editing}
-          onSave={handleSave}
-          onCancel={closeForm}
-          submitting={saving}
-        />
+      {showAddForm && (
+        <ExpenseForm onSave={handleAdd} onCancel={closeAdd} submitting={adding} />
       )}
 
-      {/* Summary slice: scoped by the month picker above the list filters. */}
+      {/* Summary slice: scoped by the month picker. */}
       <div className={`summary-slice${summaryRefreshing ? ' is-refreshing' : ''}`}>
         {summaryError && (
           <div className="banner banner-error" role="alert">
@@ -187,41 +150,56 @@ export default function Dashboard() {
         <CategoryChart summary={summary} month={month} />
       </div>
 
-      {/* List slice: the filter row below scopes exactly the history list. */}
-      <FilterBar filters={filters} onChange={setFilters} disabled={listRefreshing} />
-      {rangeInvalid && (
-        <p className="field-error filter-error" role="alert">
-          The From date must be on or before the To date.
-        </p>
-      )}
-
+      {/* History card: latest few expenses; full list lives on /history. */}
       <section className="card">
         <div className="list-head">
           <h2 className="card-title">History</h2>
-          {expenses !== null && (
-            <span className="muted list-count">
-              {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
-            </span>
-          )}
+          <div className="list-head-side">
+            {expenses !== null && (
+              <span className="muted list-count">
+                {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
+              </span>
+            )}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => navigate('/history')}
+            >
+              View Complete History
+            </button>
+          </div>
         </div>
         <div className={listRefreshing && expenses !== null ? 'is-refreshing' : ''}>
-          {expenses === null ? (
+          {visibleExpenses === null ? (
             <p className="muted loading-text">Loading expenses…</p>
           ) : (
             <ExpenseList
-              expenses={expenses}
-              onEdit={openEdit}
-              onDelete={handleDelete}
-              deletingId={deletingId}
-              emptyMessage={
-                filtersActive
-                  ? 'No expenses match these filters.'
-                  : 'No expenses yet. Add your first one!'
-              }
+              expenses={visibleExpenses}
+              onEdit={actions.openEdit}
+              onDelete={actions.openDelete}
+              emptyMessage="No expenses yet. Add your first one!"
             />
           )}
         </div>
       </section>
+
+      {actions.editing && (
+        <EditExpenseModal
+          expense={actions.editing}
+          onSave={actions.saveExpense}
+          onCancel={actions.closeEdit}
+          submitting={actions.saving}
+        />
+      )}
+      {actions.pendingDelete && (
+        <DeleteConfirmModal
+          expense={actions.pendingDelete}
+          onConfirm={actions.deleteExpense}
+          onCancel={actions.closeDelete}
+          busy={actions.deleteBusy}
+          error={actions.deleteError}
+        />
+      )}
     </main>
   );
 }

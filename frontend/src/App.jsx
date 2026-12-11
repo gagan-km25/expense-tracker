@@ -4,6 +4,7 @@ import Navbar from './components/Navbar.jsx';
 import Login from './pages/Login.jsx';
 import Signup from './pages/Signup.jsx';
 import Dashboard from './pages/Dashboard.jsx';
+import History from './pages/History.jsx';
 
 function AppRoutes() {
   const { isAuthenticated } = useAuth();
@@ -14,6 +15,10 @@ function AppRoutes() {
         <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <Login />} />
         <Route path="/signup" element={isAuthenticated ? <Navigate to="/" replace /> : <Signup />} />
         <Route path="/" element={isAuthenticated ? <Dashboard /> : <Navigate to="/login" replace />} />
+        <Route
+          path="/history"
+          element={isAuthenticated ? <History /> : <Navigate to="/login" replace />}
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

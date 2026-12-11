@@ -1,4 +1,5 @@
-import { formatDate, formatMoney } from '../utils/format.js';
+import { formatDate } from '../utils/format.js';
+import { formatCurrency } from '../utils/formatCurrency.js';
 
 /**
  * Compact expense list, newest first (server already orders).
@@ -8,7 +9,6 @@ export default function ExpenseList({
   expenses,
   onEdit,
   onDelete,
-  deletingId,
   emptyMessage = 'No expenses to show',
 }) {
   if (expenses.length === 0) {
@@ -22,7 +22,7 @@ export default function ExpenseList({
   return (
     <ul className="expense-list">
       {expenses.map((expense) => (
-        <li key={expense.id} className={`expense-row${deletingId === expense.id ? ' is-deleting' : ''}`}>
+        <li key={expense.id} className="expense-row">
           <div className="expense-main">
             <div className="expense-desc">
               {expense.description || <span className="muted">No description</span>}
@@ -33,7 +33,7 @@ export default function ExpenseList({
             </div>
           </div>
           <div className="expense-side">
-            <span className="expense-amount">{formatMoney(expense.amount)}</span>
+            <span className="expense-amount">{formatCurrency(expense.amount)}</span>
             <div className="expense-actions">
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => onEdit(expense)}>
                 Edit
@@ -42,9 +42,8 @@ export default function ExpenseList({
                 type="button"
                 className="btn btn-danger-ghost btn-sm"
                 onClick={() => onDelete(expense)}
-                disabled={deletingId === expense.id}
               >
-                {deletingId === expense.id ? 'Deleting…' : 'Delete'}
+                Delete
               </button>
             </div>
           </div>

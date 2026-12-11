@@ -25,7 +25,7 @@ function validate(form) {
  * Controlled add/edit form. `onSave(payload)` should POST/PUT and throw
  * on server errors; those are displayed as a friendly banner here.
  */
-export default function ExpenseForm({ expense, onSave, onCancel, submitting }) {
+export default function ExpenseForm({ expense, onSave, onCancel, submitting, embedded = false }) {
   const editing = Boolean(expense);
   const [form, setForm] = useState(
     editing
@@ -70,7 +70,10 @@ export default function ExpenseForm({ expense, onSave, onCancel, submitting }) {
   }
 
   return (
-    <section className="card expense-form" aria-label={editing ? 'Edit expense' : 'Add expense'}>
+    <section
+      className={embedded ? 'expense-form' : 'card expense-form'}
+      aria-label={editing ? 'Edit expense' : 'Add expense'}
+    >
       <h2>{editing ? 'Edit expense' : 'Add expense'}</h2>
       {error && (
         <div className="banner banner-error" role="alert">
