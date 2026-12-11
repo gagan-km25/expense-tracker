@@ -16,7 +16,7 @@ A full-stack expense tracker with JWT authentication, expense CRUD, filtering, a
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) 18 or newer (tested on Node 26)
+- [Node.js](https://nodejs.org/) 22.12 or newer (tested on Node 26) — required by `better-sqlite3` 13 and Vite 8
 - npm (bundled with Node.js)
 
 ### 1. Install dependencies
@@ -67,6 +67,8 @@ The SQLite database file is created automatically at `backend/data/expenses.db` 
 ## API Reference
 
 All responses are JSON. Errors always have the shape `{ "error": "Friendly message" }`.
+
+A health check is available at `GET /api/health` (no auth) → `200 { "status": "ok" }`.
 
 ### Authentication — `/api/auth`
 
