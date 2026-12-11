@@ -1,6 +1,6 @@
 # 03 — User Stories & Acceptance Criteria
 
-Nine user stories covering the full assignment surface. Each story lists acceptance criteria tied to actual behavior (status codes, UI outcomes, test names from `backend/scripts/test-api.mjs`).
+Nine user stories covering the full assignment surface. Each story lists acceptance criteria tied to actual behavior (status codes, UI outcomes, test names from `backend/scripts/test-api.mjs`). Amounts throughout the UI are displayed in **Indian Rupees (₹)** with Indian digit grouping (`frontend/src/utils/formatCurrency.js`).
 
 ---
 
@@ -48,8 +48,9 @@ Nine user stories covering the full assignment surface. Each story lists accepta
 > As a user, I want to correct a recorded expense, so that my records stay accurate.
 
 **Acceptance criteria**
-- Clicking **Edit** opens the form pre-filled with that expense; saving sends `PUT /api/expenses/:id`.
-- A successful update returns `200` with the updated row (`updated_at` refreshed) and re-renders list + summary.
+- Clicking **Edit** (on the Dashboard or the Complete History view) opens a **centered Edit Expense modal** pre-filled with that expense's Amount, Category, Date, and Description (`frontend/src/components/EditExpenseModal.jsx`).
+- Saving sends `PUT /api/expenses/:id`; on success the modal closes and the list **and monthly summary** refresh immediately. Both views share the same orchestration (`frontend/src/hooks/useExpenseActions.js`), so behavior is identical.
+- If saving fails, the modal **stays open** with the friendly server message — the user's input is not lost. ESC always closes.
 - An invalid payload → `400` and **no change** to the stored row (tested: a rejected PUT leaves the old amount intact).
 - Editing a nonexistent id → `404` "Expense not found."
 - Validation mirrors add-mode (positive amount, non-future date, allowed category).
@@ -61,7 +62,8 @@ Nine user stories covering the full assignment surface. Each story lists accepta
 > As a user, I want to remove an expense I no longer care about, so that my totals stay meaningful.
 
 **Acceptance criteria**
-- Delete asks for confirmation (dialog names the expense) before sending `DELETE /api/expenses/:id`.
+- **Delete** opens a custom confirmation modal (not the browser's `window.confirm`) showing the expense's description and its formatted **₹** amount, with **Cancel** and a red **Delete** button (`frontend/src/components/DeleteConfirmModal.jsx`).
+- Confirming sends `DELETE /api/expenses/:id`; on success the modal closes and the list **and monthly summary** refresh immediately.
 - Success → `200` `{ "message": "Expense deleted successfully." }`; the row disappears and the summary updates.
 - Deleting the same id again → `404`; a nonexistent id → `404`; a malformed id (`/api/expenses/abc`) → `400`.
 
@@ -72,8 +74,9 @@ Nine user stories covering the full assignment surface. Each story lists accepta
 > As a user, I want to narrow my expense list by category and/or date range, so that I can find a specific purchase or review a period.
 
 **Acceptance criteria**
-- Filters: From date, To date, Category — combinable (`?category=Food&startDate=…&endDate=…`).
-- The list and its count re-render for the filtered slice; **Reset** restores "all expenses".
+- The **Complete History view** (`/history`, reached via the Dashboard's "View Complete History" button) carries the full filter bar: From date, To date, Category — combinable (`?category=Food&startDate=…&endDate=…`).
+- The list and its count re-render for the filtered slice; **Reset** restores "all expenses"; **← Back to Dashboard** returns to the summary view.
+- The Dashboard's History card stays filter-free and shows only the **4 most recent** expenses, with the total count and the "View Complete History" button in its header.
 - An invalid category filter or invalid dates → `400` with a friendly message; `startDate > endDate` → `400` "startDate must be on or before endDate."
 - Filtering is purely additive on my own data — never another user's (all filters compound onto `WHERE user_id = req.userId`).
 
@@ -88,7 +91,7 @@ Nine user stories covering the full assignment surface. Each story lists accepta
 - A month picker lets me view any `YYYY-MM` (validated; future months are allowed by the API but capped at the current month in the picker).
 - A ranked horizontal bar chart visualizes the per-category totals for the selected month; each bar's value is printed at its tip.
 - Switching months refetches both the current and previous-month summary, showing a signed delta (▲ more / ▼ less vs. previous month).
-- Categories with no spending show `$0.00` / zero-length bars (the summary zero-fills all five categories).
+- Categories with no spending show ₹0.00 / zero-length bars (the summary zero-fills all five categories).
 
 **Verified by:** `[Summary]` — 8 checks incl. exact `totalSpent` and `byCategory` math against an in-test mirror model.
 

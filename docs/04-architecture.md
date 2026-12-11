@@ -69,16 +69,23 @@ Expense Tracker Web Application/
         ├── context/AuthContext.jsx # login/signup/logout; persists {token, user} in localStorage
         ├── components/
         │   ├── Navbar.jsx          # brand, user email, log out
-        │   ├── ExpenseForm.jsx     # add/edit with client validation
+        │   ├── ExpenseForm.jsx     # add/edit with client validation (embeds in the edit modal)
         │   ├── ExpenseList.jsx     # newest-first rows with Edit/Delete
-        │   ├── FilterBar.jsx       # From/To/Category + Reset
+        │   ├── FilterBar.jsx       # From/To/Category + Reset (Complete History view)
         │   ├── SummaryCards.jsx    # month picker, hero total, per-category tiles
-        │   └── CategoryChart.jsx   # single-hue ranked horizontal bars
+        │   ├── CategoryChart.jsx   # single-hue ranked horizontal bars
+        │   ├── Modal.jsx           # centered dialog shell (ESC, backdrop, scroll lock)
+        │   ├── EditExpenseModal.jsx # pre-filled edit dialog over ExpenseForm
+        │   └── DeleteConfirmModal.jsx # custom ₹ confirm with Cancel / red Delete
+        ├── hooks/
+        │   └── useExpenseActions.js # shared edit/delete orchestration for both views
         ├── pages/
         │   ├── Login.jsx / Signup.jsx # auth forms
-        │   └── Dashboard.jsx      # summary slice + list slice; mutation orchestration
+        │   ├── Dashboard.jsx      # summary slice + latest-4 history; add form
+        │   └── History.jsx        # /history: Back button, filter bar, full list
         └── utils/
-            ├── format.js          # formatMoney (USD), formatDate
+            ├── format.js          # formatDate
+            ├── formatCurrency.js  # ₹ Indian formatting (Intl en-IN INR)
             └── month.js           # monthLabel, prevMonth, currentMonthYM
 ```
 
@@ -139,14 +146,17 @@ sequenceDiagram
 
 ## 5. Data-Flow Slices on the Dashboard
 
-The dashboard (`frontend/src/pages/Dashboard.jsx`) holds two independent data slices:
+The application splits its data views across two routes:
 
-| Slice | Scoped by | Fetches | Refreshes on |
-|-------|----------|---------|---------------|
-| **Summary slice** | month picker (`<input type="month">`) | `GET /expenses/summary?month=M` **and** the previous month, in parallel (for the ▲/▼ delta) | add/edit/delete, month change |
-| **List slice** | FilterBar (category + date range) | `GET /expenses?category=&startDate=&endDate=` | filter change, add/edit/delete |
+| Route | Slices | Fetches | Refreshes on |
+|-------|--------|---------|---------------|
+| **Dashboard** (`/`) — `pages/Dashboard.jsx` | **Summary slice** (month picker `<input type="month">`) | `GET /expenses/summary?month=M` **and** the previous month, in parallel (for the ▲/▼ delta) | add/edit/delete, month change |
+| | **History card** — the 4 most recent expenses | `GET /expenses` | add/edit/delete |
+| **Complete History** (`/history`) — `pages/History.jsx` | **Filtered list** (category + date range) | `GET /expenses?category=&startDate=&endDate=` | filter change, edit/delete |
 
-While a slice refetches, the previous render is held at reduced opacity (no skeleton flash, no layout jump); both slices share one error/notice banner system.
+While a slice refetches, the previous render is held at reduced opacity (no skeleton flash, no layout jump); each view runs its own error/notice banners.
+
+**Shared mutation orchestration:** both routes delegate edit and delete to the same hook (`frontend/src/hooks/useExpenseActions.js`), which owns the modal state and the `PUT`/`DELETE` calls. A successful mutation calls back into the page, which refreshes its own data (the Dashboard also refreshes the monthly summary). A failed save re-throws so the edit modal can display the server's message while staying open; a failed delete surfaces its error inside the confirm modal. The two views therefore behave identically by construction.
 
 ---
 

@@ -39,8 +39,8 @@ The hard requirements the assignment emphasizes are **security correctness**: ha
 - Production deployment/hosting configuration (the app runs via the Vite dev proxy locally)
 - Password reset, email verification, OAuth
 - Refresh tokens / sliding sessions
-- Multi-currency support (all amounts are USD-formatted)
-- Pagination on the expense list
+- Multi-currency support (all amounts are displayed in **Indian Rupees, ₹**, via `Intl.NumberFormat('en-IN', …)` — see `frontend/src/utils/formatCurrency.js`)
+- Pagination on the expense list (the Dashboard shows the 4 most recent; the Complete History view lists all matching expenses)
 
 ## 3. Tech Stack (as actually implemented)
 
@@ -67,7 +67,7 @@ All deliverables below are in the repository and verified:
 - [x] **Auth API** — `POST /api/auth/signup`, `POST /api/auth/login`, JWT middleware (`backend/src/routes/auth.js`, `backend/src/middleware/auth.js`)
 - [x] **Expense CRUD + filtering + summary API** — `backend/src/routes/expenses.js`
 - [x] **Validation module** — shared server-side rules, `backend/src/utils/validate.js`
-- [x] **Working frontend** — React on port 5173: Login, Signup, Dashboard (list, add/edit form, filters, summary cards, bar chart), `frontend/src/`
+- [x] **Working frontend** — React on port 5173: Login, Signup, Dashboard (latest-4 history, add form, summary cards, bar chart) and Complete History view (full filter bar + list), `frontend/src/`
 - [x] **Axios client with Bearer token** — `frontend/src/api/client.js`
 - [x] **Root `package.json` with `concurrently`** — `npm run dev` runs both servers
 - [x] **Automated tests** — 77 integration checks, all passing (`cd backend && npm test`)

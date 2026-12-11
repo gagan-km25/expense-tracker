@@ -17,7 +17,10 @@ Verification matrix mapping every assignment requirement to its implementation a
 - [x] **`POST /api/expenses` creates for `req.userId`** — `routes/expenses.js:143` — *tests: 3× "POST expense … → 201", "created expense reflects body"*
 - [x] **`PUT /api/expenses/:id` updates** — `routes/expenses.js:158-188` — *tests: "PUT expense → 200", "PUT returns updated values"*
 - [x] **`DELETE /api/expenses/:id` deletes** — `routes/expenses.js:195-208` — *tests: "DELETE expense → 200", "deleted expense is gone"*
-- [x] **UI: add/edit form + list with Edit and Delete, newest first** — `frontend/src/components/ExpenseForm.jsx`, `ExpenseList.jsx`, `pages/Dashboard.jsx` — *manual E2E rows 6, 10, 11, 12*
+- [x] **UI: add form + list with Edit and Delete, newest first** — `frontend/src/components/ExpenseForm.jsx`, `ExpenseList.jsx`, `pages/Dashboard.jsx` — *manual E2E rows 6, 10, 11, 12*
+- [x] **Edit opens a centered pre-filled modal (both views)** — `frontend/src/components/EditExpenseModal.jsx` + `Modal.jsx`, shared state via `frontend/src/hooks/useExpenseActions.js`; saves via `PUT /api/expenses/:id`, refreshes list + monthly summary, stays open on failure — *manual E2E row 10*
+- [x] **Delete uses a custom confirmation modal (no `window.confirm`)** — `frontend/src/components/DeleteConfirmModal.jsx` showing description + ₹ amount with Cancel / red Delete; confirms via `DELETE /api/expenses/:id`, refreshes list + monthly summary — *manual E2E row 11*
+- [x] **Dashboard History shows the 4 most recent expenses** — `pages/Dashboard.jsx` (`HISTORY_LIMIT = 4`) — *manual E2E row 12a*
 
 ## Filtering & Monthly Summary
 
@@ -26,7 +29,8 @@ Verification matrix mapping every assignment requirement to its implementation a
 - [x] **Combined filters** — *tests: "combined filters (category + range)", "combined filter returns the Shopping expense from today"*
 - [x] **`GET /api/expenses/summary`: `totalSpent` + `byCategory`** — `routes/expenses.js:88-125` — *tests: "summary totalSpent is correct", "summary byCategory is correct"*
 - [x] **Optional `?month=YYYY-MM`** — `routes/expenses.js:89-100`, `validate.js:27-29` — *tests: "GET summary ?month=prev month → 200", "?month=2026-13 → 400", "?month=banana → 400"*
-- [x] **UI: FilterBar with Reset** — `frontend/src/components/FilterBar.jsx` — *manual E2E rows 13–15*
+- [x] **UI: FilterBar with Reset on the Complete History view** — `frontend/src/components/FilterBar.jsx` used by `pages/History.jsx` (`/history`); Dashboard's "View Complete History" button routes there; ← Back to Dashboard returns — *manual E2E rows 12b, 13–15*
+- [x] **UI: all amounts displayed in ₹ (Indian Rupees)** — `frontend/src/utils/formatCurrency.js` (`Intl en-IN INR`), used by summary cards, chart, and lists — *manual E2E row 17a*
 - [x] **UI: monthly summary cards + horizontal bar chart** — `SummaryCards.jsx`, `CategoryChart.jsx` — *manual E2E rows 16–17; API math covered by tests*
 
 ## Validation & Error Handling (client + server)

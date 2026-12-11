@@ -91,7 +91,7 @@ Every item below is a **deliberate, documented decision** appropriate to the ass
 ## Explicitly NOT issues
 
 - **Email case-insensitivity** is intentional: emails are lower-cased on write and the column is `UNIQUE COLLATE NOCASE` — `A@x.com` and `a@x.com` are one account (tested).
-- **`?month=` accepts future months** in the API: months have no "future" data anyway (dates cannot be future), so a future month simply totals `$0.00`; the UI picker caps at the current month regardless.
+- **`?month=` accepts future months** in the API: months have no "future" data anyway (dates cannot be future), so a future month simply totals ₹0.00; the UI picker caps at the current month regardless.
 - **`DB_PATH` env var** (undocumented in `.env.example`) is an internal seam the test suite uses to point at a throwaway database — see `backend/src/db.js:12-13`.
 
 ---

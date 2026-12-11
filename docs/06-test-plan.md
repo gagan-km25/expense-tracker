@@ -62,20 +62,23 @@ Run with `npm run dev` from the repo root. **T** = covered by an automated test;
 | 2 | Duplicate signup | Same email (any case) | `409` error banner on signup page | T |
 | 3 | Login | Existing credentials | Dashboard loads with history | T + M |
 | 4 | Bad login | Wrong password | Friendly "Invalid email or password." | T |
-| 5 | Empty account | Fresh user's dashboard | "No expenses yet. Add your first one!"; $0.00 summary; zero bars | T + M |
+| 5 | Empty account | Fresh user's dashboard | "No expenses yet. Add your first one!"; ₹0.00 summary; zero bars | T + M |
 | 6 | Add expense | Valid amount/category/date | Row appears; summary + chart update | T + M |
 | 7 | **Negative amount** | Type `-5` | Inline error "Amount must be greater than zero."; server also rejects (400) if bypassed | T + M |
 | 8 | **Future date** | Pick tomorrow | Inline error "Date cannot be in the future."; server rejects with 400 | T + M |
 | 9 | Invalid category | (API only — UI is a fixed dropdown) | `400` "Category must be one of: …" | T |
-| 10 | Edit | Change amount/description | Row and summary reflect new values | T + M |
-| 11 | Delete | Confirm dialog → Delete | Row disappears; message "Expense deleted." | T + M |
+| 10 | Edit (modal) | Click **Edit** on a row | Centered modal pre-filled with amount/category/date/description; saving updates row + summary; a failed save keeps the modal open with the error | T (API) + M |
+| 11 | Delete (modal) | Click **Delete** → custom confirm | Modal shows description + ₹ amount with Cancel / red Delete; confirming removes the row; message "Expense deleted." | T (API) + M |
 | 12 | Order | Add expenses on different dates | Newest date first; same date → newest id first | T |
-| 13 | Filter: category | Choose `Food` | Only Food rows; count matches | T + M |
-| 14 | Filter: date range | From/To dates | Rows within range only | T + M |
-| 15 | Filter: reset | Click Reset | All filters cleared, full list restored | M |
-| 16 | Summary math | Compare tiles vs. manual sum of month's rows | Totals match to the cent | T + M |
+| 12a | Dashboard history limit | Add 5+ expenses | Dashboard History card shows only the 4 most recent, with total count and "View Complete History" button | M |
+| 12b | Complete History view | Click "View Complete History" | `/history` page: ← Back to Dashboard, full filter bar, complete list; Edit/Delete identical to Dashboard | M |
+| 13 | Filter: category | Choose `Food` on `/history` | Only Food rows; count matches | T + M |
+| 14 | Filter: date range | From/To dates on `/history` | Rows within range only | T + M |
+| 15 | Filter: reset | Click Reset on `/history` | All filters cleared, full list restored | M |
+| 16 | Summary math | Compare tiles vs. manual sum of month's rows | Totals match exactly (₹, 2 decimals) | T + M |
 | 17 | Month switch | Pick previous month in summary | Totals/chart re-render for that month; delta arrow appears | T (API) + M |
-| 18 | **Isolation (A vs B)** | Logout → signup User B | B sees zero expenses, $0.00 summary — **no leakage of A's data** | T + M |
+| 17a | Currency format | Inspect any amount in the UI | Indian Rupee formatting with lakh/crore grouping, e.g. ₹2,19,999.00 | M |
+| 18 | **Isolation (A vs B)** | Logout → signup User B | B sees zero expenses, ₹0.00 summary — **no leakage of A's data** | T + M |
 | 19 | Cross-user tamper | (API) B PUTs/DELETEs A's id | `404 Expense not found.` — A's row intact | T |
 | 20 | Expired session | Tamper with stored token, reload | Redirect to login with "session expired" notice | M |
 

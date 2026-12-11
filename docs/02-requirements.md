@@ -41,7 +41,7 @@ This document states the requirements the assignment imposed and maps each to wh
 
 | # | Requirement | Implemented in |
 |---|-------------|----------------|
-| FR-4.1 | Filter by category and/or date range, combined; Reset restores defaults | backend `backend/src/routes/expenses.js:43-69`; UI `frontend/src/components/FilterBar.jsx` |
+| FR-4.1 | Filter by category and/or date range, combined; Reset restores defaults | backend `backend/src/routes/expenses.js:43-69`; UI `frontend/src/components/FilterBar.jsx` on the Complete History view (`frontend/src/pages/History.jsx`) |
 | FR-4.2 | Filter params are validated server-side (invalid category or dates → `400`) | `backend/src/routes/expenses.js:43-68` |
 
 ### FR-5 — Validation & Error Handling (client + server)

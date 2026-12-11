@@ -218,7 +218,71 @@ Do NOT push—I will run `git push` from my terminal.
 
 ### Outcome
 
-This documentation suite. Before writing, the codebase was re-read in full (`backend/src/server.js`, `db.js`, `routes/auth.js`, `routes/expenses.js`, `middleware/auth.js`, `utils/validate.js`, `frontend/src/api/client.js`) plus `README.md`, all three `package.json` files, and `git log` — so every file path, line citation, schema column, test count (77), version, and commit hash in these files reflects the committed implementation. `README.md` gained a Documentation index table. Committed as **`docs: add complete docs/ suite grounded in the implementation`** — the HEAD commit at the time of this writing (this file cannot contain its own commit hash; see `git log --oneline -1`). Not pushed, per instruction.
+This documentation suite. Before writing, the codebase was re-read in full (`backend/src/server.js`, `db.js`, `routes/auth.js`, `routes/expenses.js`, `middleware/auth.js`, `utils/validate.js`, `frontend/src/api/client.js`) plus `README.md`, all three `package.json` files, and `git log` — so every file path, line citation, schema column, test count (77), version, and commit hash in these files reflects the committed implementation. `README.md` gained a Documentation index table. Committed as `46dea03` — "docs: add complete docs/ suite grounded in the implementation". Not pushed, per instruction.
+
+---
+
+## Prompt 4 — Frontend UX Improvements (INR, /history, Edit/Delete modals)
+
+```text
+Update the Expense Tracker frontend with the following 4 improvements. Keep the existing backend API, SQLite schema, and authentication flow unchanged, and keep all code in plain JavaScript (.js/.jsx).
+
+1. Switch Currency from USD ($) to Indian Rupees (₹)
+- Create (or update) a shared currency formatter utility (e.g., `frontend/src/utils/formatCurrency.js`) using `Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 })`.
+- Replace all `$` / USD formatting across the entire app (Monthly summary total, month-over-month comparison, category summary cards, Spending by category bar chart, and History list) with `₹` Indian formatting (e.g., `₹2,19,999.00`).
+
+2. Dashboard History Limit (Latest 4) + Complete History View with Filters
+- On the main Dashboard:
+  - Remove the filter bar (`From`, `To`, `Category`, `Reset`) from the Dashboard.
+  - Display only the 4 most recent expenses in the History card.
+  - Add a "View Complete History" button in the History card header (next to the expense count).
+- Create a dedicated Complete History view (either a `/history` route or a clean view toggle) that includes:
+  - A "← Back to Dashboard" button at the top.
+  - The full filter bar (`From`, `To`, `Category`, `Reset`) at the top.
+  - The complete list of all matching expenses below it, with Edit and Delete actions working identically to the Dashboard.
+
+3. Upgrade Edit UX to a Modal
+- Instead of loading an edited expense into the top "Add expense" form, clicking "Edit" on any expense (on either the Dashboard or Complete History view) should open a centered Edit Expense modal pre-filled with that expense's Amount, Category, Date, and Description.
+- Saving updates the expense via the existing `PUT /api/expenses/:id` endpoint, closes the modal, and refreshes the list and monthly summary immediately.
+
+4. Upgrade Delete UX to a Custom Confirmation Modal
+- Replace the browser's default `window.confirm()` popup with a clean custom confirmation modal matching the app's existing white-card UI.
+- Show the expense description and formatted `₹` amount in the confirmation message, with "Cancel" and red "Delete" buttons.
+- Confirming calls `DELETE /api/expenses/:id`, closes the modal, and refreshes both the list and monthly summary.
+
+After making the changes:
+- Verify the frontend builds cleanly with `npm run build` (no console or Vite errors).
+- Run the existing backend test suite to confirm nothing was broken.
+```
+
+### Outcome
+
+All four improvements implemented frontend-only (backend API, schema, and auth flow untouched — `git status` confirmed only `frontend/` files changed), then verified:
+
+1. **₹ currency** — new `frontend/src/utils/formatCurrency.js` using `Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 })`; the old USD `formatMoney` was fully removed (grep-verified zero leftovers). Output confirmed: `219999 → ₹2,19,999.00`, `19.5 → ₹19.50`, `1234567.89 → ₹12,34,567.89`.
+2. **Dashboard history limit + Complete History** — Dashboard's filter bar removed; History card shows the 4 most recent (`HISTORY_LIMIT = 4`) with the total count and a "View Complete History" button; new protected `/history` route (`pages/History.jsx`) with ← Back to Dashboard, the full From/To/Category/Reset FilterBar, and the complete filtered list.
+3. **Edit modal** — `EditExpenseModal` + `Modal` components; reuses the existing validated `ExpenseForm` (new `embedded` prop) pre-filled with Amount/Category/Date/Description; saves via `PUT /api/expenses/:id`, closes, refreshes list + summary; on failure stays open with the server's message.
+4. **Delete modal** — `DeleteConfirmModal` replaces `window.confirm()`, showing the description and formatted ₹ amount with Cancel and a red Delete button; confirms via `DELETE /api/expenses/:id`, refreshes list + summary.
+5. Both views share one orchestration hook (`frontend/src/hooks/useExpenseActions.js`), so edit/delete behavior is identical by construction.
+
+**Verification:** `npm run build` clean (102 modules, no Vite warnings); `cd backend && npm test` → **77 passed, 0 failed**.
+
+**Commit:** `0e3531f` — "feat(frontend): INR currency, /history view, and edit/delete modals".
+
+---
+
+## Prompt 5 — Commit, Docs Refresh, and Push
+
+```text
+Looks great! Please do the following:
+1. Commit the frontend UI changes.
+2. Refresh the out-of-sync docs/ files (01, 03, 04, 06, 13, 16) to match the new INR currency, /history route, and Edit/Delete modals, and append the latest prompt to the verbatim prompt log (05).
+3. Commit the docs update and push everything to origin main.
+```
+
+### Outcome
+
+The frontend changes were committed first (`0e3531f`), then this documentation refresh: stale statements in `01-assignment-overview.md`, `03-user-stories.md`, `04-architecture.md`, `06-test-plan.md`, `08-known-issues.md` (a residual `$0.00`), `13-acceptance-checklist.md`, and `16-demo-script.md` were updated to match the shipped UI (₹ formatting, the 4-latest History card, the `/history` view, and the edit/delete modals); `05-prompt-log.md` gained this entry (Prompt 4) and the current one verbatim. Committed as `docs: refresh docs for INR currency, /history view, and edit/delete modals`, then pushed to `origin main`.
 
 ---
 
