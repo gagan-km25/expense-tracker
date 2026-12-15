@@ -153,6 +153,7 @@ router.post('/', (req, res) => {
   // the 201 goes back immediately and mailer errors are only logged.
   const submitter = db.prepare('SELECT email FROM users WHERE id = ?').get(req.userId);
   sendApprovalRequestEmail({
+    expenseId: created.id,
     userEmail: submitter?.email,
     amount: created.amount,
     category: created.category,

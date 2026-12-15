@@ -3,8 +3,8 @@
  *
  * Spawns its own server instance on port 5001 with an isolated throwaway
  * SQLite database, exercises the full API surface (auth, CRUD, filtering,
- * summary, validation, cross-user isolation, and the admin approval
- * workflow), then cleans up.
+ * summary, validation, cross-user isolation, the admin approval workflow,
+ * and the one-click email action links), then cleans up.
  *
  * Run from the backend/ directory:  npm test
  */
@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import jwt from 'jsonwebtoken';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const backendDir = path.join(__dirname, '..');
@@ -24,6 +25,10 @@ const ADMIN_1_EMAIL = 'gagan.k.m@neelitech.com';
 const ADMIN_1_PASSWORD = 'admin-pass-1';
 const ADMIN_2_EMAIL = 'banumathi@neelitech.com';
 const ADMIN_2_PASSWORD = 'admin-pass-2';
+
+// Fixed JWT secret shared by the test process and the spawned server, so
+// the test can sign valid email-action tokens exactly like the mailer does.
+const TEST_JWT_SECRET = 'test-jwt-secret-for-email-action-links';
 
 let passed = 0;
 let failed = 0;
@@ -54,6 +59,12 @@ async function api(method, url, { token, body } = {}) {
     json = null;
   }
   return { status: res.status, json };
+}
+
+/** GETs an endpoint that answers with an HTML page (email-action links). */
+async function apiPage(url) {
+  const res = await fetch(`${BASE}${url}`);
+  return { status: res.status, text: await res.text() };
 }
 
 /** Calls the API and asserts the response status (returns the response). */
@@ -398,6 +409,121 @@ async function runTests() {
 
   await expectStatus('PATCH approve nonexistent id → 404', 'PATCH', '/api/admin/expenses/999999999/approve', 404, { token: tokenAdmin1 });
   await expectStatus('PATCH reject invalid id → 400', 'PATCH', '/api/admin/expenses/abc/reject', 400, { token: tokenAdmin1 });
+
+  // ---- 13. One-click email action links --------------------------------------
+  console.log('\n[Email actions]');
+  const e5 = await expectStatus('POST expense for email action → 201', 'POST', '/api/expenses', 201, {
+    token: tokenA,
+    body: { amount: 88.25, category: 'Other', description: 'Email action expense', expense_date: today },
+  });
+
+  const approveToken = jwt.sign(
+    { expenseId: e5.json.id, action: 'approve', adminEmail: ADMIN_1_EMAIL, purpose: 'email_action' },
+    TEST_JWT_SECRET,
+    { expiresIn: '7d' }
+  );
+  const approvePage = await apiPage(
+    `/api/admin/expenses/email-action?token=${encodeURIComponent(approveToken)}`
+  );
+  check(
+    'email-action link approves the expense → 200 HTML page',
+    approvePage.status === 200 && approvePage.text.includes('Approved'),
+    `status ${approvePage.status}`
+  );
+  check(
+    'confirmation page shows the INR amount and submitter',
+    approvePage.text.includes('₹88.25') && approvePage.text.includes('alice@test.local')
+  );
+
+  const e5Row = (await api('GET', '/api/admin/expenses', { token: tokenAdmin1 })).json.find(
+    (e) => e.id === e5.json.id
+  );
+  check(
+    'email action recorded reviewed_by as admin 1',
+    e5Row?.status === 'approved' &&
+      e5Row?.reviewed_by === admin1Login.json.user.id &&
+      e5Row?.reviewed_by_email === ADMIN_1_EMAIL
+  );
+
+  const secondClick = await apiPage(
+    `/api/admin/expenses/email-action?token=${encodeURIComponent(approveToken)}`
+  );
+  check(
+    'clicking an already-approved link shows an already-reviewed page',
+    secondClick.status === 200 && /already/i.test(secondClick.text)
+  );
+  const e5Again = (await api('GET', '/api/admin/expenses', { token: tokenAdmin1 })).json.find(
+    (e) => e.id === e5.json.id
+  );
+  check(
+    'already-approved page made no changes',
+    e5Again?.status === 'approved' && e5Again?.reviewed_by === admin1Login.json.user.id
+  );
+
+  const e6 = await expectStatus('POST expense for email reject → 201', 'POST', '/api/expenses', 201, {
+    token: tokenA,
+    body: { amount: 12.5, category: 'Bills', description: 'Email reject expense', expense_date: threeDaysAgo },
+  });
+  const rejectToken = jwt.sign(
+    { expenseId: e6.json.id, action: 'reject', adminEmail: ADMIN_2_EMAIL, purpose: 'email_action' },
+    TEST_JWT_SECRET,
+    { expiresIn: '7d' }
+  );
+  const rejectPage = await apiPage(
+    `/api/admin/expenses/email-action?token=${encodeURIComponent(rejectToken)}`
+  );
+  check(
+    'email-action link rejects the expense → 200 HTML page',
+    rejectPage.status === 200 && rejectPage.text.includes('Rejected')
+  );
+  const e6Row = (await api('GET', '/api/admin/expenses', { token: tokenAdmin2 })).json.find(
+    (e) => e.id === e6.json.id
+  );
+  check(
+    'email reject recorded reviewed_by as admin 2',
+    e6Row?.status === 'rejected' &&
+      e6Row?.reviewed_by === admin2Login.json.user.id &&
+      e6Row?.reviewed_by_email === ADMIN_2_EMAIL
+  );
+
+  const noToken = await apiPage('/api/admin/expenses/email-action');
+  check('email-action without a token → 400 page', noToken.status === 400);
+
+  const garbage = await apiPage('/api/admin/expenses/email-action?token=not-a-real-token');
+  check('email-action with a garbage token → 401 page', garbage.status === 401);
+
+  const tampered = await apiPage(
+    `/api/admin/expenses/email-action?token=${encodeURIComponent(approveToken.slice(0, -6) + 'AAAAAA')}`
+  );
+  check('email-action with a tampered token → 401 page', tampered.status === 401);
+
+  const wrongPurposeToken = jwt.sign(
+    { expenseId: e5.json.id, action: 'approve', adminEmail: ADMIN_1_EMAIL, purpose: 'other-purpose' },
+    TEST_JWT_SECRET
+  );
+  const wrongPurpose = await apiPage(
+    `/api/admin/expenses/email-action?token=${encodeURIComponent(wrongPurposeToken)}`
+  );
+  check('email-action with a wrong-purpose token → 400 page', wrongPurpose.status === 400);
+
+  const nonAdminToken = jwt.sign(
+    { expenseId: e5.json.id, action: 'approve', adminEmail: 'alice@test.local', purpose: 'email_action' },
+    TEST_JWT_SECRET
+  );
+  const nonAdmin = await apiPage(
+    `/api/admin/expenses/email-action?token=${encodeURIComponent(nonAdminToken)}`
+  );
+  check('email-action for a non-admin account → 401 page', nonAdmin.status === 401);
+
+  const expiredToken = jwt.sign(
+    { expenseId: e5.json.id, action: 'approve', adminEmail: ADMIN_1_EMAIL, purpose: 'email_action' },
+    TEST_JWT_SECRET,
+    { expiresIn: -3600 }
+  );
+  const expired = await apiPage(
+    `/api/admin/expenses/email-action?token=${encodeURIComponent(expiredToken)}`
+  );
+  check('email-action with an expired token → 401 page', expired.status === 401);
 }
 
 const child = spawn(process.execPath, ['src/server.js'], {
@@ -411,6 +537,9 @@ const child = spawn(process.execPath, ['src/server.js'], {
     ADMIN_1_PASSWORD,
     ADMIN_2_EMAIL,
     ADMIN_2_PASSWORD,
+    // Fixed secret shared with the test process (which signs email-action
+    // tokens itself); dotenv does not override keys that are already set.
+    JWT_SECRET: TEST_JWT_SECRET,
     // Keep the test run hermetic: never send real email. The mailer skips
     // while SMTP_USER/SMTP_PASS are empty, and dotenv does not override
     // keys that are already set here.

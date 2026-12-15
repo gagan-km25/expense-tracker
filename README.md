@@ -67,6 +67,8 @@ The SQLite database file is created automatically at `backend/data/expenses.db` 
 | `ADMIN_2_EMAIL` / `ADMIN_2_PASSWORD` | `backend/.env` | `banumathi@neelitech.com` | Second admin account (seeded at startup) |
 | `SMTP_HOST` / `SMTP_PORT` | `backend/.env` | `smtp.gmail.com` / `587` | SMTP server for approval emails |
 | `SMTP_USER` / `SMTP_PASS` | `backend/.env` | *(empty = email skipped)* | SMTP credentials; approval emails are skipped with a warning while unset |
+| `BACKEND_URL` | `backend/.env` | `http://localhost:5000` | Base URL used to build the one-click Approve/Reject links in approval emails |
+| `APP_URL` | `backend/.env` | `http://localhost:5173` | Frontend URL linked from approval emails and email-action pages |
 
 ## API Reference
 
@@ -100,7 +102,7 @@ Rules: valid email required; password must be at least 6 characters; duplicate s
 - `expense_date` — valid `YYYY-MM-DD` and **not in the future**
 - `description` — optional, max 500 characters
 
-**Approval workflow:** every expense is created with `status: "pending"` and triggers an approval-request email to both admins (amounts formatted in INR; email failures are logged and never block the `201`). Expense responses include `status`, `reviewed_by`, and `reviewed_at`. Once an expense is `approved` it is locked — the owner's `PUT` and `DELETE` return `403`.
+**Approval workflow:** every expense is created with `status: "pending"` and triggers an approval-request email to both admins (amounts formatted in INR; email failures are logged and never block the `201`). Each admin receives their own email with one-click **Approve Expense** / **Reject Expense** buttons — signed 7-day `email_action` JWTs pointing at the public, token-verified `GET /api/admin/expenses/email-action?token=…`, which records whichever admin clicked as the reviewer and shows a mobile-friendly confirmation page. Links for already-decided expenses change nothing. Expense responses include `status`, `reviewed_by`, and `reviewed_at`. Once an expense is `approved` it is locked — the owner's `PUT` and `DELETE` return `403`.
 
 **Status codes:** `400` invalid input · `401` missing/invalid token · `403` not an admin **or approved expense locked** · `404` expense does not exist **or belongs to another user** · `409` duplicate email.
 
@@ -111,6 +113,7 @@ Rules: valid email required; password must be at least 6 characters; duplicate s
 | GET    | `/api/admin/expenses`             | All users' expenses with `user_email` and `reviewed_by_email`, newest first. Optional `?status=pending\|approved\|rejected` |
 | PATCH  | `/api/admin/expenses/:id/approve` | Mark approved — records the reviewing admin (`reviewed_by`, `reviewed_at`)     |
 | PATCH  | `/api/admin/expenses/:id/reject`  | Mark rejected — records the reviewing admin (`reviewed_by`, `reviewed_at`)      |
+| GET    | `/api/admin/expenses/email-action?token=…` | One-click approve/reject from the approval email. Public but token-verified (signed 7-day JWT bound to one admin + one expense); shows an HTML confirmation or already-reviewed page |
 
 The two admin accounts are seeded at startup from `ADMIN_1_EMAIL` / `ADMIN_2_EMAIL` (default `gagan.k.m@neelitech.com` and `banumathi@neelitech.com`); an email that already exists as a regular user is promoted to `admin`. Non-admin tokens get `403 { "error": "Admin access required." }`.
 
@@ -138,7 +141,7 @@ curl -X POST http://localhost:5000/api/expenses \
 
 ## Testing
 
-The backend ships an integration test suite (111 checks) that spins up its own server on port 5001 with a throwaway database. It covers signup/login, CRUD, validation rejection (negative amount, future date, bad category), ordering, filters, summary math, cross-user isolation, and the admin approval workflow (403 for non-admins, both admin accounts, approve/reject with the reviewer recorded, and approved-expense locking), then cleans up after itself:
+The backend ships an integration test suite (126 checks) that spins up its own server on port 5001 with a throwaway database. It covers signup/login, CRUD, validation rejection (negative amount, future date, bad category), ordering, filters, summary math, cross-user isolation, the admin approval workflow (403 for non-admins, both admin accounts, approve/reject with the reviewer recorded, and approved-expense locking), and the one-click email-action links (approve/reject from a signed token with reviewer attribution, already-decided links changing nothing, and invalid/expired/wrong-purpose/non-admin tokens rejected), then cleans up after itself:
 
 ```bash
 cd backend
@@ -161,7 +164,7 @@ npm test
 │       ├── routes/expenses.js# CRUD + filtering + summary + approval email
 │       ├── routes/admin.js   # admin: list / approve / reject
 │       ├── utils/validate.js # shared validation helpers
-│       └── utils/mailer.js   # nodemailer approval-request emails
+│       └── utils/mailer.js   # nodemailer approval emails with one-click links
 └── frontend/
     └── src/
         ├── api/client.js    # Axios instance + Bearer token handling
