@@ -27,3 +27,7 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+.postman/
+postman/
+Expense_Tracker_Complete_Code_Explanation.pdf
