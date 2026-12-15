@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function Navbar() {
@@ -17,6 +17,11 @@ export default function Navbar() {
           <span className="navbar-logo" aria-hidden="true">◆</span> Expense Tracker
         </span>
         <div className="navbar-user">
+          {user?.role === 'admin' && (
+            <Link className="navbar-admin" to="/admin">
+              Admin Panel
+            </Link>
+          )}
           {user && (
             <span className="navbar-email" title={user.email}>
               {user.email}

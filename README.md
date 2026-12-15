@@ -1,6 +1,6 @@
 # Expense Tracker Web Application
 
-A full-stack expense tracker with JWT authentication, expense CRUD, filtering, and a monthly summary dashboard with a bar chart.
+A full-stack expense tracker with JWT authentication, expense CRUD, filtering, a monthly summary dashboard with a bar chart, and an admin approval workflow with real email notifications.
 
 ## Tech Stack
 
@@ -63,6 +63,10 @@ The SQLite database file is created automatically at `backend/data/expenses.db` 
 | `PORT`           | `backend/.env` | `5000`             | Backend listen port                       |
 | `JWT_SECRET`     | `backend/.env` | *(required)*       | Secret used to sign JWTs                   |
 | `JWT_EXPIRES_IN` | `backend/.env` | `1d`               | Token lifetime (`1d`, `12h`, `30m`, …)     |
+| `ADMIN_1_EMAIL` / `ADMIN_1_PASSWORD` | `backend/.env` | `gagan.k.m@neelitech.com` | First admin account (seeded at startup) |
+| `ADMIN_2_EMAIL` / `ADMIN_2_PASSWORD` | `backend/.env` | `banumathi@neelitech.com` | Second admin account (seeded at startup) |
+| `SMTP_HOST` / `SMTP_PORT` | `backend/.env` | `smtp.gmail.com` / `587` | SMTP server for approval emails |
+| `SMTP_USER` / `SMTP_PASS` | `backend/.env` | *(empty = email skipped)* | SMTP credentials; approval emails are skipped with a warning while unset |
 
 ## API Reference
 
@@ -74,8 +78,8 @@ A health check is available at `GET /api/health` (no auth) → `200 { "status": 
 
 | Method | Endpoint          | Auth | Body                          | Success response                                    |
 | ------ | ----------------- | ---- | ----------------------------- | --------------------------------------------------- |
-| POST   | `/api/auth/signup` | —   | `{ email, password }`         | `201 { token, user: { id, email } }`                 |
-| POST   | `/api/auth/login`  | —   | `{ email, password }`         | `200 { token, user: { id, email } }`                 |
+| POST   | `/api/auth/signup` | —   | `{ email, password }`         | `201 { token, user: { id, email, role } }`           |
+| POST   | `/api/auth/login`  | —   | `{ email, password }`         | `200 { token, user: { id, email, role } }`           |
 
 Rules: valid email required; password must be at least 6 characters; duplicate signup returns `409`; bad credentials return a generic `401`.
 
@@ -96,13 +100,26 @@ Rules: valid email required; password must be at least 6 characters; duplicate s
 - `expense_date` — valid `YYYY-MM-DD` and **not in the future**
 - `description` — optional, max 500 characters
 
-**Status codes:** `400` invalid input · `401` missing/invalid token · `404` expense does not exist **or belongs to another user** · `409` duplicate email.
+**Approval workflow:** every expense is created with `status: "pending"` and triggers an approval-request email to both admins (amounts formatted in INR; email failures are logged and never block the `201`). Expense responses include `status`, `reviewed_by`, and `reviewed_at`. Once an expense is `approved` it is locked — the owner's `PUT` and `DELETE` return `403`.
+
+**Status codes:** `400` invalid input · `401` missing/invalid token · `403` not an admin **or approved expense locked** · `404` expense does not exist **or belongs to another user** · `409` duplicate email.
+
+### Admin — `/api/admin` (requires an admin JWT)
+
+| Method | Endpoint                          | Purpose                                                                        |
+| ------ | --------------------------------- | ------------------------------------------------------------------------------ |
+| GET    | `/api/admin/expenses`             | All users' expenses with `user_email` and `reviewed_by_email`, newest first. Optional `?status=pending\|approved\|rejected` |
+| PATCH  | `/api/admin/expenses/:id/approve` | Mark approved — records the reviewing admin (`reviewed_by`, `reviewed_at`)     |
+| PATCH  | `/api/admin/expenses/:id/reject`  | Mark rejected — records the reviewing admin (`reviewed_by`, `reviewed_at`)      |
+
+The two admin accounts are seeded at startup from `ADMIN_1_EMAIL` / `ADMIN_2_EMAIL` (default `gagan.k.m@neelitech.com` and `banumathi@neelitech.com`); an email that already exists as a regular user is promoted to `admin`. Non-admin tokens get `403 { "error": "Admin access required." }`.
 
 ### Security notes
 
 - Passwords are hashed with bcrypt (10 rounds) — never stored or returned in plaintext.
 - Every expense query is scoped server-side to the authenticated user (`WHERE user_id = req.userId`); a `user_id` in the request body is always ignored.
 - Users can never read, modify, or delete another user's expenses — foreign ids return `404`.
+- The role travels inside the signed JWT; admin routes verify it server-side with `requireAdmin`. The UI hides the admin panel for non-admins, but the API is the real gate. Approved expenses cannot be edited or deleted by their owner (`403`).
 
 ### Example
 
@@ -121,7 +138,7 @@ curl -X POST http://localhost:5000/api/expenses \
 
 ## Testing
 
-The backend ships an integration test suite (77 checks) that spins up its own server on port 5001 with a throwaway database. It covers signup/login, CRUD, validation rejection (negative amount, future date, bad category), ordering, filters, summary math, and cross-user isolation, then cleans up after itself:
+The backend ships an integration test suite (111 checks) that spins up its own server on port 5001 with a throwaway database. It covers signup/login, CRUD, validation rejection (negative amount, future date, bad category), ordering, filters, summary math, cross-user isolation, and the admin approval workflow (403 for non-admins, both admin accounts, approve/reject with the reviewer recorded, and approved-expense locking), then cleans up after itself:
 
 ```bash
 cd backend
@@ -139,17 +156,19 @@ npm test
 │   └── src/
 │       ├── server.js         # Express app + error handlers
 │       ├── db.js             # SQLite connection + schema
-│       ├── middleware/auth.js # JWT verification (sets req.userId)
+│       ├── middleware/auth.js # JWT verification (sets req.userId + req.userRole)
 │       ├── routes/auth.js    # signup / login
-│       ├── routes/expenses.js# CRUD + filtering + summary
-│       └── utils/validate.js # shared validation helpers
+│       ├── routes/expenses.js# CRUD + filtering + summary + approval email
+│       ├── routes/admin.js   # admin: list / approve / reject
+│       ├── utils/validate.js # shared validation helpers
+│       └── utils/mailer.js   # nodemailer approval-request emails
 └── frontend/
     └── src/
         ├── api/client.js    # Axios instance + Bearer token handling
         ├── components/       # Navbar, ExpenseForm, ExpenseList,
         │                     # FilterBar, SummaryCards, CategoryChart
         ├── context/AuthContext.jsx
-        ├── pages/            # Login, Signup, Dashboard
+        ├── pages/            # Login, Signup, Dashboard, History, AdminDashboard
         └── utils/            # formatting + month helpers
 ```
 

@@ -12,13 +12,13 @@ const SALT_ROUNDS = 10;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function signToken(user) {
-  return jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+  return jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
 }
 
 /**
  * POST /api/auth/signup
  * Body: { email, password }
- * Returns: { token, user: { id, email } }
+ * Returns: { token, user: { id, email, role } }
  */
 router.post('/signup', async (req, res) => {
   const email = String(req.body.email ?? '').trim().toLowerCase();
@@ -45,14 +45,14 @@ router.post('/signup', async (req, res) => {
     .prepare('INSERT INTO users (email, password_hash) VALUES (?, ?)')
     .run(email, passwordHash);
 
-  const user = { id: result.lastInsertRowid, email };
+  const user = { id: result.lastInsertRowid, email, role: 'user' };
   return res.status(201).json({ token: signToken(user), user });
 });
 
 /**
  * POST /api/auth/login
  * Body: { email, password }
- * Returns: { token, user: { id, email } }
+ * Returns: { token, user: { id, email, role } }
  */
 router.post('/login', async (req, res) => {
   const email = String(req.body.email ?? '').trim().toLowerCase();
@@ -63,14 +63,14 @@ router.post('/login', async (req, res) => {
   }
 
   const user = db
-    .prepare('SELECT id, email, password_hash FROM users WHERE email = ?')
+    .prepare('SELECT id, email, password_hash, role FROM users WHERE email = ?')
     .get(email);
 
   if (!user || !(await bcrypt.compare(password, user.password_hash))) {
     return res.status(401).json({ error: 'Invalid email or password.' });
   }
 
-  return res.json({ token: signToken(user), user: { id: user.id, email: user.email } });
+  return res.json({ token: signToken(user), user: { id: user.id, email: user.email, role: user.role } });
 });
 
 export default router;

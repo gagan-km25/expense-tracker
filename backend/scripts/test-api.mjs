@@ -3,7 +3,8 @@
  *
  * Spawns its own server instance on port 5001 with an isolated throwaway
  * SQLite database, exercises the full API surface (auth, CRUD, filtering,
- * summary, validation, and cross-user isolation), then cleans up.
+ * summary, validation, cross-user isolation, and the admin approval
+ * workflow), then cleans up.
  *
  * Run from the backend/ directory:  npm test
  */
@@ -17,6 +18,12 @@ const backendDir = path.join(__dirname, '..');
 const dbPath = path.join(backendDir, 'data', `test-expenses-${Date.now()}.db`);
 const PORT = 5001;
 const BASE = `http://127.0.0.1:${PORT}`;
+
+// The two seeded admin accounts (passed to the spawned server's env).
+const ADMIN_1_EMAIL = 'gagan.k.m@neelitech.com';
+const ADMIN_1_PASSWORD = 'admin-pass-1';
+const ADMIN_2_EMAIL = 'banumathi@neelitech.com';
+const ADMIN_2_PASSWORD = 'admin-pass-2';
 
 let passed = 0;
 let failed = 0;
@@ -115,6 +122,7 @@ async function runTests() {
     body: { email: 'alice@test.local', password: 'password1' },
   });
   check('signup A returns token + user', Boolean(signupA.json?.token) && signupA.json?.user?.email === 'alice@test.local');
+  check('signup response includes role user', signupA.json?.user?.role === 'user');
   const aliceId = signupA.json.user.id;
 
   await expectStatus('signup A again → 409 (duplicate email)', 'POST', '/api/auth/signup', 409, {
@@ -155,6 +163,7 @@ async function runTests() {
     body: { amount: 19.5, category: 'Food', description: 'Lunch', expense_date: today },
   });
   check('created expense reflects body', e1.json.amount === 19.5 && e1.json.category === 'Food' && e1.json.description === 'Lunch' && e1.json.expense_date === today);
+  check('created expense starts as pending', e1.json?.status === 'pending');
   model.set(e1.json.id, { id: e1.json.id, amount: 19.5, category: 'Food', description: 'Lunch', expense_date: today });
 
   const e2 = await expectStatus('POST expense (Travel, 3 days ago) → 201', 'POST', '/api/expenses', 201, {
@@ -317,11 +326,97 @@ async function runTests() {
   check('B sees only their own expense', listB2.json.length === 1 && listB2.json[0].id === postB.json.id);
   const listAFinal2 = await api('GET', '/api/expenses', { token: tokenA });
   check("B's expense is invisible to A", listAFinal2.json.length === model.size && !listAFinal2.json.some((e) => e.id === postB.json.id));
+
+  // ---- 12. Admin approval workflow ------------------------------------------
+  console.log('\n[Admin]');
+  await expectStatus('GET /api/admin/expenses without token → 401', 'GET', '/api/admin/expenses', 401);
+  await expectStatus('GET /api/admin/expenses as normal user → 403', 'GET', '/api/admin/expenses', 403, {
+    token: tokenA,
+  });
+  await expectStatus('PATCH approve as normal user → 403', 'PATCH', `/api/admin/expenses/${e1.json.id}/approve`, 403, {
+    token: tokenA,
+  });
+
+  const admin1Login = await expectStatus('admin 1 login → 200', 'POST', '/api/auth/login', 200, {
+    body: { email: ADMIN_1_EMAIL, password: ADMIN_1_PASSWORD },
+  });
+  const tokenAdmin1 = admin1Login.json.token;
+  check('admin 1 response carries role admin', admin1Login.json?.user?.role === 'admin');
+
+  const admin2Login = await expectStatus('admin 2 login → 200', 'POST', '/api/auth/login', 200, {
+    body: { email: ADMIN_2_EMAIL, password: ADMIN_2_PASSWORD },
+  });
+  const tokenAdmin2 = admin2Login.json.token;
+  check('admin 2 response carries role admin', admin2Login.json?.user?.role === 'admin');
+
+  const expectedAdminRows = model.size + 1; // A's remaining expenses + B's one
+  const adminList1 = await expectStatus('admin 1 lists all expenses → 200', 'GET', '/api/admin/expenses', 200, { token: tokenAdmin1 });
+  const adminList2 = await expectStatus('admin 2 lists all expenses → 200', 'GET', '/api/admin/expenses', 200, { token: tokenAdmin2 });
+  check(
+    'both admins see every expense (A + B)',
+    adminList1.json.length === expectedAdminRows && adminList2.json.length === expectedAdminRows,
+    `expected ${expectedAdminRows}, got ${adminList1.json.length} / ${adminList2.json.length}`
+  );
+  const adminEmails = new Set(adminList1.json.map((e) => e.user_email));
+  check('admin list shows both users with their emails', adminEmails.has('alice@test.local') && adminEmails.has('bob@test.local'));
+  check(
+    'admin rows carry status and are unreviewed',
+    adminList1.json.every((e) => ['pending', 'approved', 'rejected'].includes(e.status)) &&
+      adminList1.json.every((e) => e.reviewed_by == null)
+  );
+
+  const pendingList = await expectStatus('filter status=pending → 200', 'GET', '/api/admin/expenses?status=pending', 200, { token: tokenAdmin1 });
+  check('pending filter returns only pending rows', pendingList.json.length === expectedAdminRows && pendingList.json.every((e) => e.status === 'pending'));
+  await expectStatus('filter status=banana → 400', 'GET', '/api/admin/expenses?status=banana', 400, { token: tokenAdmin1 });
+
+  const approvedRow = await expectStatus('admin 1 approves A expense → 200', 'PATCH', `/api/admin/expenses/${e1.json.id}/approve`, 200, { token: tokenAdmin1 });
+  check('approved row has status approved', approvedRow.json?.status === 'approved');
+  check('reviewed_by records admin 1', approvedRow.json?.reviewed_by === admin1Login.json.user.id);
+  check('reviewed_by_email is admin 1 email', approvedRow.json?.reviewed_by_email === ADMIN_1_EMAIL);
+  check('reviewed_at is stamped', typeof approvedRow.json?.reviewed_at === 'string' && approvedRow.json.reviewed_at.length > 0);
+
+  const rejectedRow = await expectStatus('admin 2 rejects B expense → 200', 'PATCH', `/api/admin/expenses/${postB.json.id}/reject`, 200, { token: tokenAdmin2 });
+  check('rejected row has status rejected', rejectedRow.json?.status === 'rejected');
+  check('reviewed_by records admin 2', rejectedRow.json?.reviewed_by === admin2Login.json.user.id);
+  check('reviewed_by_email is admin 2 email', rejectedRow.json?.reviewed_by_email === ADMIN_2_EMAIL);
+
+  const approvedOnly = await expectStatus('filter status=approved → 200', 'GET', '/api/admin/expenses?status=approved', 200, { token: tokenAdmin2 });
+  check('approved filter returns exactly the approved expense', approvedOnly.json.length === 1 && approvedOnly.json[0].id === e1.json.id);
+
+  await expectStatus('user PUT approved expense → 403', 'PUT', `/api/expenses/${e1.json.id}`, 403, {
+    token: tokenA,
+    body: { amount: 25, category: 'Food', description: 'locked edit', expense_date: today },
+  });
+  await expectStatus('user DELETE approved expense → 403', 'DELETE', `/api/expenses/${e1.json.id}`, 403, { token: tokenA });
+  const afterLock = await api('GET', '/api/expenses', { token: tokenA });
+  const lockedRow = afterLock.json.find((e) => e.id === e1.json.id);
+  check(
+    'approved expense is unchanged after the 403s',
+    Boolean(lockedRow) && lockedRow.amount === 19.5 && lockedRow.description === 'Lunch' && lockedRow.status === 'approved'
+  );
+  check('user list rows carry status', afterLock.json.every((e) => ['pending', 'approved', 'rejected'].includes(e.status)));
+
+  await expectStatus('PATCH approve nonexistent id → 404', 'PATCH', '/api/admin/expenses/999999999/approve', 404, { token: tokenAdmin1 });
+  await expectStatus('PATCH reject invalid id → 400', 'PATCH', '/api/admin/expenses/abc/reject', 400, { token: tokenAdmin1 });
 }
 
 const child = spawn(process.execPath, ['src/server.js'], {
   cwd: backendDir,
-  env: { ...process.env, PORT: String(PORT), DB_PATH: dbPath },
+  env: {
+    ...process.env,
+    PORT: String(PORT),
+    DB_PATH: dbPath,
+    // Seed the two admins with test-only credentials in the throwaway DB.
+    ADMIN_1_EMAIL,
+    ADMIN_1_PASSWORD,
+    ADMIN_2_EMAIL,
+    ADMIN_2_PASSWORD,
+    // Keep the test run hermetic: never send real email. The mailer skips
+    // while SMTP_USER/SMTP_PASS are empty, and dotenv does not override
+    // keys that are already set here.
+    SMTP_USER: '',
+    SMTP_PASS: '',
+  },
   stdio: 'ignore',
 });
 

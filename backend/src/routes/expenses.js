@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import db from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
+import { sendApprovalRequestEmail } from '../utils/mailer.js';
 import {
   CATEGORIES,
   firstParam,
@@ -15,7 +16,7 @@ const router = Router();
 router.use(requireAuth);
 
 const SELECT_COLS =
-  'id, user_id, amount, category, description, expense_date, created_at, updated_at';
+  'id, user_id, amount, category, description, expense_date, status, reviewed_by, reviewed_at, created_at, updated_at';
 
 /** Parses an expense id from the URL; sends a friendly 400 if malformed. */
 function parseId(req, res) {
@@ -127,7 +128,9 @@ router.get('/summary', (req, res) => {
 /**
  * POST /api/expenses
  * Body: { amount, category, description, expense_date }
- * Creates an expense for the authenticated user (user_id NEVER taken from body).
+ * Creates an expense for the authenticated user (user_id NEVER taken from body)
+ * and notifies both admins by email. Email failures are logged, never thrown:
+ * they must not block or fail the 201 response.
  */
 router.post('/', (req, res) => {
   const { errors, value } = validateExpense(req.body);
@@ -146,6 +149,19 @@ router.post('/', (req, res) => {
     .prepare(`SELECT ${SELECT_COLS} FROM expenses WHERE id = ? AND user_id = ?`)
     .get(info.lastInsertRowid, req.userId);
 
+  // Ask the admins to approve the new expense. Fired without await on purpose:
+  // the 201 goes back immediately and mailer errors are only logged.
+  const submitter = db.prepare('SELECT email FROM users WHERE id = ?').get(req.userId);
+  sendApprovalRequestEmail({
+    userEmail: submitter?.email,
+    amount: created.amount,
+    category: created.category,
+    description: created.description,
+    expense_date: created.expense_date,
+  }).catch((err) => {
+    console.error('[mailer] Failed to send approval request email:', err?.message || err);
+  });
+
   return res.status(201).json(created);
 });
 
@@ -153,11 +169,22 @@ router.post('/', (req, res) => {
  * PUT /api/expenses/:id
  * Body: { amount, category, description, expense_date }
  * Updates the authenticated user's expense. Returns 404 if the expense
- * does not exist or belongs to another user.
+ * does not exist or belongs to another user, and 403 once it has been
+ * approved (approved expenses are locked).
  */
 router.put('/:id', (req, res) => {
   const id = parseId(req, res);
   if (id === null) return;
+
+  const existing = db
+    .prepare('SELECT status FROM expenses WHERE id = ? AND user_id = ?')
+    .get(id, req.userId);
+  if (!existing) {
+    return res.status(404).json({ error: 'Expense not found.' });
+  }
+  if (existing.status === 'approved') {
+    return res.status(403).json({ error: 'Approved expenses cannot be edited.' });
+  }
 
   const { errors, value } = validateExpense(req.body);
   if (errors.length > 0) {
@@ -190,11 +217,22 @@ router.put('/:id', (req, res) => {
 /**
  * DELETE /api/expenses/:id
  * Deletes the authenticated user's expense. Returns 404 if the expense
- * does not exist or belongs to another user.
+ * does not exist or belongs to another user, and 403 once it has been
+ * approved (approved expenses are locked).
  */
 router.delete('/:id', (req, res) => {
   const id = parseId(req, res);
   if (id === null) return;
+
+  const existing = db
+    .prepare('SELECT status FROM expenses WHERE id = ? AND user_id = ?')
+    .get(id, req.userId);
+  if (!existing) {
+    return res.status(404).json({ error: 'Expense not found.' });
+  }
+  if (existing.status === 'approved') {
+    return res.status(403).json({ error: 'Approved expenses cannot be deleted.' });
+  }
 
   const info = db
     .prepare('DELETE FROM expenses WHERE id = ? AND user_id = ?')
